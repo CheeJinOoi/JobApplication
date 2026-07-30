@@ -1,0 +1,118 @@
+@model IEnumerable<Interview>
+
+@{
+    ViewBag.Title = "Home | Applications List";
+}
+
+<section class="container-xl py-5">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+        <div>
+            <h2 class="h4 mb-1">Applications</h2>
+            <p class="text-muted mb-0">Browse application status and review details for each candidate.</p>
+        </div>
+        <form method="post" action="/Home/Reset">
+            <button type="submit" class="btn btn-outline-secondary">Reset</button>
+        </form>
+    </div>
+
+    <div class="table-responsive rounded-4 shadow-sm overflow-hidden border">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Applicant</th>
+                    <th>Job Title</th>
+                    <th>Job ID</th>
+                    <th>Interview Date</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var interview in Model)
+                {
+                    <tr>
+                        <td>@interview.Id</td>
+                        <td>@interview.Member.Name (@interview.Member.Email)</td>
+                        <td>@interview.Job.Title</td>
+                        <td>@interview.Job.Id</td>
+                        <td>@interview.InterviewDate.ToString("yyyy-MM-dd")</td>
+                        <td>
+                            <span class="badge @((interview.Status == "Accepted") ? "bg-success" : (interview.Status == "Rejected") ? "bg-danger" : "bg-warning text-dark")">@interview.Status</span>
+                        </td>
+                        <td class="text-end">
+                            <a href="/Home/Detail?Id=@interview.Id" class="btn btn-sm btn-outline-primary">Detail</a>
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <form method="post" action="/Home/UpdateStatus" class="d-inline-flex gap-2 ms-2">
+                                    <input type="hidden" name="id" value="@interview.Id" />
+                                    <button type="submit" name="status" value="Accepted" class="btn btn-sm btn-success">Accept</button>
+                                    <button type="submit" name="status" value="Rejected" class="btn btn-sm btn-danger">Reject</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@if (User.IsInRole("Admin"))
+{
+    <table class="table">
+        <tr>
+            <th>ID</th>
+            <th>Applicant</th>
+            <th>Job Title</th>
+            <th>Job ID</th>
+            <th>Interview Date</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+
+        @foreach (var interview in Model)
+        {
+            <tr>
+                <td>@interview.Id</td>
+                <td>@interview.Member.Name (@interview.Member.Email)</td>
+                <td>@interview.Job.Title</td>
+                <td>@interview.Job.Id</td>
+                <td>@interview.InterviewDate.ToString("yyyy-MM-dd")</td>
+                <td>@interview.Status</td>
+                <td>
+                    <button data-get="/Home/Detail?Id=@interview.Id">Detail</button>
+                    <button data-post="/Home/UpdateStatus?id=@interview.Id&status=Accepted" class="btn-success">Accept</button>
+                    <button data-post="/Home/UpdateStatus?id=@interview.Id&status=Rejected" class="btn-danger">Reject</button>
+                </td>
+            </tr>
+        }
+    </table>
+}
+else
+{
+    <table class="table">
+        <tr>
+            <th>Job Title</th>
+            <th>Job ID</th>
+            <th>Salary</th>
+            <th>Interview Date</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+
+        @foreach (var interview in Model)
+        {
+            <tr>
+                <td>@interview.Job.Title</td>
+                <td>@interview.Job.Id</td>
+                <td>$@interview.Job.Salary</td>
+                <td>@interview.InterviewDate.ToString("yyyy-MM-dd")</td>
+                <td>@interview.Status</td>
+                <td>
+                    <button data-get="/Home/Detail?Id=@interview.Id">Detail</button>
+                </td>
+            </tr>
+        }
+    </table>
+}

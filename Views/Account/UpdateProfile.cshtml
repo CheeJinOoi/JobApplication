@@ -1,0 +1,126 @@
+﻿@model UpdateProfileVM
+
+@{
+    ViewBag.Title = "Account | Update Profile";
+}
+
+<section class="container-xl py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <div class="card shadow-sm rounded-4">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <h2 class="h4 fw-bold">Update profile</h2>
+                        <p class="text-muted mb-0">Keep your contact information and profile photo up to date.</p>
+                    </div>
+
+                    <form method="post" enctype="multipart/form-data" class="row g-4">
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-4"></div>
+
+                        <div class="col-12">
+                            <label class="form-label">Email</label>
+                            <div class="form-control bg-light text-muted">@Model.Email</div>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" autofocus />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" class="form-control" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Profile photo</label>
+                            <div class="rounded-4 border p-3 bg-white">
+                                <input asp-for="Photo" id="photo" accept="image/*" hidden>
+                                <div id="photo-zone" class="d-flex flex-column flex-md-row align-items-start gap-4" style="cursor:pointer;">
+                                    <div class="text-center" style="min-width:200px;">
+                                        <img id="photo-preview" src="/photos/@Model.PhotoURL" class="rounded-4 img-fluid" style="max-height:180px;" onerror="this.src='/images/photo.jpg'" />
+                                    </div>
+                                    <div class="d-flex flex-column gap-2 flex-fill">
+                                        <p class="text-muted mb-2">Drag & drop, click to browse, paste an image, or use the webcam.</p>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <button type="button" class="btn btn-outline-secondary" id="photo-rotate">Rotate</button>
+                                            <button type="button" class="btn btn-outline-secondary" id="photo-webcam">Webcam</button>
+                                            <button type="button" class="btn btn-outline-secondary" id="photo-capture" style="display:none">Capture</button>
+                                            <button type="button" class="btn btn-link text-muted px-0" id="photo-closecam" style="display:none">Close</button>
+                                        </div>
+                                        <video id="photo-video" autoplay playsinline class="rounded-4 border" style="display:none;width:100%;max-width:320px;height:auto;background:#000;"></video>
+                                    </div>
+                                </div>
+                            </div>
+                            <span asp-validation-for="Photo" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12 d-flex gap-3 flex-wrap">
+                            <button class="btn btn-primary btn-lg">Update profile</button>
+                            <button type="reset" class="btn btn-outline-secondary btn-lg">Reset</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section foot{
+<script>
+    function fileFromBlob(blob, name){ return new File([blob], name, { type: blob.type, lastModified: Date.now() }); }
+    function setInputFile(input, file){ const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; }
+
+    const zone = document.getElementById('photo-zone');
+    const input = document.getElementById('photo');
+    const preview = document.getElementById('photo-preview');
+
+    zone.addEventListener('click', (e) => { if (e.target === zone || e.target === preview) input.click(); });
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.style.background = '#f6f8fa'; });
+    zone.addEventListener('dragleave', e => { zone.style.background = ''; });
+    zone.addEventListener('drop', e => {
+        e.preventDefault(); zone.style.background = '';
+        const f = e.dataTransfer.files?.[0]; if (!f) return;
+        if (!f.type.startsWith('image/')) { alert('Please drop an image'); return; }
+        setInputFile(input, f); input.dispatchEvent(new Event('change')); preview.src = URL.createObjectURL(f);
+    });
+    document.addEventListener('paste', e => {
+        const item = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith('image/'));
+        if (!item) return; const f = item.getAsFile(); setInputFile(input, f); preview.src = URL.createObjectURL(f);
+    });
+    input.addEventListener('change', () => { const f = input.files?.[0]; if (f) preview.src = URL.createObjectURL(f); });
+
+    document.getElementById('photo-rotate').addEventListener('click', async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const img = new Image(); img.crossOrigin = 'anonymous'; img.src = preview.src;
+        await img.decode().catch(()=>{});
+        const c = document.createElement('canvas'); const ctx = c.getContext('2d');
+        c.width = img.height; c.height = img.width;
+        ctx.translate(c.width/2, c.height/2); ctx.rotate(Math.PI/2); ctx.drawImage(img, -img.width/2, -img.height/2);
+        c.toBlob(b => { if(!b) return; const nf = fileFromBlob(b, 'profile-rotated.png'); setInputFile(input, nf); input.dispatchEvent(new Event('change')); preview.src = URL.createObjectURL(nf); }, 'image/png', 0.95);
+    });
+
+    document.getElementById('photo-zone').addEventListener('contextmenu', e => e.preventDefault());
+    const btnCam = document.getElementById('photo-webcam');
+    const btnCap = document.getElementById('photo-capture');
+    const btnClose = document.getElementById('photo-closecam');
+    const video = document.getElementById('photo-video');
+    let stream = null;
+    btnCam.addEventListener('click', async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        try{
+            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            video.srcObject = stream; video.style.display = 'block'; btnCap.style.display='inline-block'; btnClose.style.display='inline-block';
+        }catch{ alert('Cannot access webcam'); }
+    });
+    btnCap.addEventListener('click', async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
+        const ctx = c.getContext('2d'); ctx.drawImage(video, 0, 0);
+        c.toBlob(b => { if(!b) return; const nf = fileFromBlob(b, 'profile-webcam.png'); setInputFile(input, nf); preview.src = URL.createObjectURL(nf); }, 'image/png');
+    });
+    btnClose.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if(stream){ stream.getTracks().forEach(t=>t.stop()); } video.style.display='none'; btnCap.style.display='none'; btnClose.style.display='none'; });
+</script>
+}

@@ -1,0 +1,48 @@
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm mb-4">
+    <div class="container-xl">
+        <a class="navbar-brand d-lg-none" href="/">Job Portal</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNavbar">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+                <li class="nav-item"><a class="nav-link" href="/Jobs/Search">Search Jobs</a></li>
+
+                @if (User.Identity!.IsAuthenticated)
+                {
+                    @if (User.IsInRole("JobSeeker"))
+                    {
+                        <partial name="_JobSeekerNavLinks" />
+                    }
+
+                    @if (User.IsInRole("Employer"))
+                    {
+                        <partial name="_EmployerNavLinks" />
+                    }
+
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <partial name="_AdminNavLinks" />
+                    }
+
+                    <li class="nav-item"><a class="nav-link" href="/Chat">Chat</a></li>
+                }
+            </ul>
+
+            <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-lg-center">
+                @if (User.Identity.IsAuthenticated)
+                {
+                    <li class="nav-item"><a class="nav-link" href="/Account/UpdatePassword">Change Password</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/Account/Logout">Logout</a></li>
+                }
+                else
+                {
+                    <li class="nav-item"><a class="nav-link" href="/Account/Login">Login</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/Account/Register">Register</a></li>
+                }
+            </ul>
+        </div>
+    </div>
+</nav>

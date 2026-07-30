@@ -1,0 +1,83 @@
+﻿.pagination,
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-left: 0;
+  margin: 1.5rem 0;
+  list-style: none;
+}
+
+.pagination > li,
+.pager > li {
+  display: inline-flex;
+}
+
+.pagination > li > a,
+.pagination > li > span,
+.pager > li > a,
+.pager > li > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  padding: 0.75rem 1rem;
+  color: #111827;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 0.85rem;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.pagination > li > a:hover,
+.pagination > li > span:hover,
+.pager > li > a:hover,
+.pager > li > span:hover {
+  background-color: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.pagination > .active > a,
+.pagination > .active > span,
+.pager > .active > a,
+.pager > .active > span {
+  color: #ffffff;
+  background-color: #2563eb;
+  border-color: #2563eb;
+  cursor: default;
+}
+
+.pagination > .disabled > a,
+.pagination > .disabled > span,
+.pager > .disabled > a,
+.pager > .disabled > span {
+  color: #9ca3af;
+  background-color: #f8fafc;
+  border-color: #e5e7eb;
+  cursor: not-allowed;
+}
+
+.pagination-lg > li > a,
+.pagination-lg > li > span,
+.pager-lg > li > a,
+.pager-lg > li > span {
+  padding: 1rem 1.25rem;
+  font-size: 1.05rem;
+}
+
+.pagination-sm > li > a,
+.pagination-sm > li > span,
+.pager-sm > li > a,
+.pager-sm > li > span {
+  padding: 0.5rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.pager .next > a,
+.pager .next > span,
+.pager .previous > a,
+.pager .previous > span {
+  float: none;
+}

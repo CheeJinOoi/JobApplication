@@ -1,0 +1,94 @@
+@model Dictionary<Job, Dictionary<DateOnly, string>>
+
+@{
+    ViewBag.Title = "Home | Interview Schedule";
+
+    // Min = First day of the month
+    // Max = First day of next month
+    DateOnly min = ViewBag.Min;
+    DateOnly max = ViewBag.Max;
+}
+
+@section head {
+    <style>
+        table {
+            border-collapse: collapse;
+        }
+
+        table caption {
+            font-weight: bold;
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+
+        td, th {
+            border: 1px solid #999;
+            padding: 5px;
+        }
+
+        .x {
+            background: tomato;
+        }
+
+        .o {
+            background: lightgreen;
+        }
+        
+        .pending {
+            background: #FFC107;
+        }
+        
+        .accepted {
+            background: #4CAF50;
+        }
+        
+        .rejected {
+            background: #f44336;
+        }
+    </style>
+}
+
+<p>
+    @* Generate links for previous, current and next months *@
+    @for (int n = -1; n <= 1; n++)
+    {
+        if(n > -1)
+        {
+            <text>|</text>
+        }
+
+        var d = DateTime.Today.AddMonths(n);
+        <a href="?month=@d.ToString("yyyy-MM")">@d.ToString("MMMM")</a>
+    }
+</p>
+
+<table>
+    <caption>@min.ToString("MMMM yyyy") - Interview Schedule</caption>
+
+    <tr>
+        <th>Job</th>
+        @* Generate headers (dates) *@
+        @for (var d = min; d < max; d = d.AddDays(1))
+        {
+            <th>@d.ToString("dd")</th>
+        }
+    </tr>
+
+    @* Generate contents with status colors *@
+    @foreach (var (job, dateStatusDict) in Model)
+    {
+        <tr>
+            <th>@job.Id (@job.Title)</th>
+            @for (var d = min; d < max; d = d.AddDays(1))
+            {
+                string cls = "o";
+                if (dateStatusDict.ContainsKey(d))
+                {
+                    cls = dateStatusDict[d]; // pending, accepted, or rejected
+                }
+                <td class="@cls"></td>
+            }
+        </tr>
+    }
+
+</table>

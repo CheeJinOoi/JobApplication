@@ -1,0 +1,70 @@
+@model Interview
+
+@{
+    ViewBag.Title = "Home | Application Detail";
+
+    var interview = Model;
+}
+
+<section class="container-xl py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-xl-8">
+            <div class="card shadow-sm rounded-4">
+                <div class="card-body p-5">
+                    <div class="d-flex justify-content-between align-items-start mb-4 gap-3">
+                        <div>
+                            <h2 class="h4 fw-bold mb-1">Application detail</h2>
+                            <p class="text-muted mb-0">Review the application and take action if you have admin access.</p>
+                        </div>
+                        <span class="badge bg-info text-dark">@interview.Status</span>
+                    </div>
+
+                    <div class="row row-cols-1 row-cols-md-2 g-4 mb-4">
+                        <div class="col">
+                            <div class="border rounded-4 p-3">
+                                <h6 class="text-uppercase text-muted fs-7 mb-2">Application</h6>
+                                <p class="mb-1"><strong>ID:</strong> @interview.Id</p>
+                                <p class="mb-1"><strong>Date:</strong> @interview.InterviewDate.ToString("yyyy-MM-dd")</p>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="border rounded-4 p-3">
+                                <h6 class="text-uppercase text-muted fs-7 mb-2">Job</h6>
+                                <p class="mb-1"><strong>Title:</strong> @interview.Job.Title</p>
+                                <p class="mb-0"><strong>ID:</strong> @interview.Job.Id</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border rounded-4 p-4 mb-4">
+                        <h6 class="text-uppercase text-muted fs-7 mb-3">Applicant</h6>
+                        <p class="mb-1"><strong>Name:</strong> @interview.Member.Name</p>
+                        <p class="mb-0"><strong>Email:</strong> @interview.Member.Email</p>
+                    </div>
+
+                    <div class="border rounded-4 p-4 mb-4">
+                        <h6 class="text-uppercase text-muted fs-7 mb-3">Cover letter</h6>
+                        <p class="mb-0">@interview.Notes</p>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-3">
+                        <a href="/Home/List" class="btn btn-outline-secondary">Back to list</a>
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <form method="post" action="/Home/UpdateStatus" class="d-inline">
+                                <input type="hidden" name="id" value="@interview.Id" />
+                                <input type="hidden" name="status" value="Accepted" />
+                                <button type="submit" class="btn btn-success">Accept</button>
+                            </form>
+                            <form method="post" action="/Home/UpdateStatus" class="d-inline">
+                                <input type="hidden" name="id" value="@interview.Id" />
+                                <input type="hidden" name="status" value="Rejected" />
+                                <button type="submit" class="btn btn-danger">Reject</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

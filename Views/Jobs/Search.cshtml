@@ -1,0 +1,141 @@
+@model IEnumerable<Demo.Models.Job>
+@{
+    ViewBag.Title = "Job Search";
+}
+
+<section class="container-xl py-5">
+    <div class="bg-white rounded-4 shadow-sm p-4 mb-4">
+        <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-3">
+            <div>
+                <h2 class="h4 mb-1">Search jobs</h2>
+                <p class="text-muted mb-0">Filter by title, location, type, salary, and skills to discover the right opportunity fast.</p>
+            </div>
+            <a class="btn btn-outline-secondary ms-md-auto" href="/Jobs/Search">Reset filters</a>
+        </div>
+
+        <form method="get" class="row gx-3 gy-3 align-items-end mt-4" id="searchForm">
+            <div class="col-12 col-md-6 col-xl-4">
+                <label class="form-label">Keyword</label>
+                <input name="Keyword" placeholder="Job title or keyword" class="form-control" />
+            </div>
+            <div class="col-12 col-md-6 col-xl-4">
+                <label class="form-label">Location</label>
+                <input name="Location" list="locs" placeholder="Select or type location" class="form-control" />
+                <datalist id="locs">
+                    <option value="Kuala Lumpur"></option>
+                    <option value="Selangor"></option>
+                    <option value="Penang"></option>
+                    <option value="Johor"></option>
+                    <option value="Sabah"></option>
+                    <option value="Sarawak"></option>
+                </datalist>
+            </div>
+            <div class="col-12 col-md-6 col-xl-4">
+                <label class="form-label">Type</label>
+                <input name="Type" list="types" placeholder="Full-time, Remote, etc." class="form-control" />
+                <datalist id="types">
+                    <option value="Full-time"></option>
+                    <option value="Part-time"></option>
+                    <option value="Contract"></option>
+                    <option value="Remote"></option>
+                    <option value="Hybrid"></option>
+                </datalist>
+            </div>
+            <div class="col-12 col-md-6 col-xl-4">
+                <label class="form-label">Skills</label>
+                <input name="Skills" list="skills" placeholder="JavaScript, .NET, Python" class="form-control" />
+                <datalist id="skills">
+                    <option value="JavaScript"></option>
+                    <option value=".NET"></option>
+                    <option value="Java"></option>
+                    <option value="SQL"></option>
+                    <option value="React"></option>
+                    <option value="Python"></option>
+                </datalist>
+            </div>
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label">Min salary</label>
+                <input name="MinSalary" list="minsal" placeholder="2,000" class="form-control" />
+                <datalist id="minsal">
+                    <option value="2000"></option>
+                    <option value="3000"></option>
+                    <option value="4000"></option>
+                    <option value="5000"></option>
+                    <option value="8000"></option>
+                </datalist>
+            </div>
+            <div class="col-6 col-md-3 col-xl-2">
+                <label class="form-label">Max salary</label>
+                <input name="MaxSalary" list="maxsal" placeholder="10,000" class="form-control" />
+                <datalist id="maxsal">
+                    <option value="4000"></option>
+                    <option value="6000"></option>
+                    <option value="8000"></option>
+                    <option value="10000"></option>
+                    <option value="15000"></option>
+                </datalist>
+            </div>
+            <div class="col-12 col-md-6 col-xl-4">
+                <button type="submit" class="btn btn-primary btn-lg w-100">Search</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="results" class="row g-4">
+        @if (!(Model?.Any() ?? false))
+        {
+            <div class="col-12">
+                <div class="alert alert-info rounded-4 shadow-sm">No jobs found. Adjust your search filters or try a broader keyword.</div>
+            </div>
+        }
+        else
+        {
+            @foreach (var j in Model)
+            {
+                <div class="col-12">
+                    <div class="card job-card h-100 shadow-sm overflow-hidden">
+                        <div class="row g-0 align-items-center">
+                            <div class="col-12 col-lg-4">
+                                <img src="@(string.IsNullOrWhiteSpace(j.ImageURL) ? "/images/photo.jpg" : $"/jobs/{j.ImageURL}")" class="img-fluid job-card-img" alt="@j.Title" />
+                            </div>
+                            <div class="col-12 col-lg-8">
+                                <div class="card-body">
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        <span class="badge bg-primary-soft text-primary">@j.Type</span>
+                                        <span class="badge bg-secondary-soft text-secondary">@j.Location</span>
+                                        <span class="badge bg-secondary-soft text-secondary">@j.Salary.ToString("C")</span>
+                                    </div>
+                                    <h3 class="h5 mb-2"><a class="stretched-link text-decoration-none text-dark" href="@Url.Action("Detail", "Jobs", new { id = j.Id })">@j.Title</a></h3>
+                                    <p class="text-muted mb-3">@j.Description</p>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @foreach (var skill in (j.Skills ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries).Take(4))
+                                        {
+                                            <span class="badge rounded-pill bg-light text-muted">@skill.Trim()</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</section>
+
+@section foot {
+<script>
+    const form = document.getElementById('searchForm');
+    const results = document.getElementById('results');
+
+    form.addEventListener('input', async () => {
+        const params = new URLSearchParams(new FormData(form)).toString();
+        const res = await fetch('/Jobs/Search?' + params, { headers: { 'X-Requested-With': 'XMLHttpRequest' }});
+        const html = await res.text();
+        const div = document.createElement('div');
+        div.innerHTML = html;
+        const newList = div.querySelector('#results');
+        if (newList) results.innerHTML = newList.innerHTML;
+    });
+</script>
+}

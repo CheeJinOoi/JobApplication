@@ -1,0 +1,85 @@
+# Visual Studio / .NET
+.vs/
+.vscode/
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# Build results
+*.log
+*.tmp
+*.temp
+*.pdb
+
+# NuGet
+*.nupkg
+# Packages folder can be ignored when using PackageReference
+packages/
+.nuget/
+project.lock.json
+project.fragment.lock.json
+
+# Rider/IDE
+.idea/
+*.iml
+
+# OS generated
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+npm-debug.log
+package-lock.json
+
+# ASP.NET specific
+wwwroot/lib/
+wwwroot/dist/
+appsettings.Development.json
+appsettings.*.local.json
+
+# Database files
+*.mdf
+*.ldf
+
+# User secrets
+secrets.json
+.env
+
+# Coverage and test results
+coverage/
+*.coverage
+*.coveragexml
+TestResults/
+
+# Logs
+logs/
+
+# Published output
+publish/
+
+# Ignore sensitive or local files
+*.key
+*.pfx
+
+# Temporary files
+*.swp
+*~
+
+# Editor backups
+*.bak
+*.orig
+
+# JetBrains Rider
+.idea/
+
+# GitHub Actions artifact/cache
+*.cache
+
+# Allow local override file if needed
+!/.gitignore

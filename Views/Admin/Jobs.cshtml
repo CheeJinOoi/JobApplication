@@ -1,0 +1,54 @@
+@model IEnumerable<Demo.Models.Job>
+@{
+    ViewBag.Title = "Manage Jobs";
+}
+
+<section class="container-xl py-5">
+    <div class="row align-items-center mb-4">
+        <div class="col">
+            <h2 class="h4">Manage jobs</h2>
+            <p class="text-muted mb-0">Review and update posted jobs from employers.</p>
+        </div>
+    </div>
+
+    <div class="table-responsive rounded-4 shadow-sm overflow-hidden border">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Title</th>
+                    <th scope="col">Employer</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var j in Model) {
+                    <tr>
+                        <td>@j.Id</td>
+                        <td>@j.Title</td>
+                        <td>@j.EmployerEmail</td>
+                        <td>
+                            <span class="badge @((j.Status == "active") ? "bg-success" : (j.Status == "expired") ? "bg-secondary" : "bg-warning text-dark")">@j.Status</span>
+                        </td>
+                        <td class="text-end">
+                            <form method="post" action="/Admin/UpdateJobStatus" class="d-inline-flex gap-2 align-items-center">
+                                <input type="hidden" name="id" value="@j.Id" />
+                                <select name="status" class="form-select form-select-sm" style="width: auto; min-width: 110px;">
+                                    <option value="active" selected="@(j.Status=="active")">active</option>
+                                    <option value="expired" selected="@(j.Status=="expired")">expired</option>
+                                    <option value="draft" selected="@(j.Status=="draft")">draft</option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-primary">Update</button>
+                            </form>
+                            <form method="post" action="/Admin/DeleteJob" class="d-inline">
+                                <input type="hidden" name="id" value="@j.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete job?')">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

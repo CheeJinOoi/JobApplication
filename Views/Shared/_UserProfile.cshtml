@@ -1,0 +1,10 @@
+@if (User.Identity!.IsAuthenticated)
+{
+    <div class="user-profile d-flex align-items-center gap-3">
+        <img src="/photos/@(User.FindFirst("photo")?.Value ?? "admin.jpg")" alt="user" class="user-avatar rounded-circle" />
+        <div class="user-summary">
+            <div class="fw-semibold user-name">@(User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value ?? User.Identity.Name)</div>
+            <div class="text-muted small user-role">@(User.IsInRole("Admin") ? "Admin" : User.IsInRole("JobSeeker") ? "Job Seeker" : "Employer")</div>
+        </div>
+    </div>
+}

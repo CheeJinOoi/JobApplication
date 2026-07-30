@@ -1,0 +1,19 @@
+@model (string ActionUrl, string PrimaryAction, string SecondaryAction, string ItemId, bool IsDisabled)
+
+<div class="action-buttons">
+    <form method="post" action="@Model.ActionUrl" class="d-inline-block me-2">
+        <input type="hidden" name="id" value="@Model.ItemId" />
+        <input type="hidden" name="action" value="@Model.PrimaryAction.ToLower()" />
+        <button type="submit" class="btn btn-sm btn-outline-primary" @(Model.IsDisabled ? "disabled" : "")>
+            @Model.PrimaryAction
+        </button>
+    </form>
+    
+    <form method="post" action="@Model.ActionUrl" class="d-inline-block">
+        <input type="hidden" name="id" value="@Model.ItemId" />
+        <input type="hidden" name="action" value="@Model.SecondaryAction.ToLower()" />
+        <button type="submit" class="btn btn-sm btn-outline-secondary" @(!Model.IsDisabled ? "disabled" : "")>
+            @Model.SecondaryAction
+        </button>
+    </form>
+</div>

@@ -1,0 +1,311 @@
+@model JobEditVM
+@{
+    ViewBag.Title = Model?.Id == null ? "Post Job" : $"Edit Job {Model.Id}";
+}
+
+<section class="container-xl py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-xl-10">
+            <div class="card shadow-sm rounded-4">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <h2 class="h4 fw-bold">@ViewBag.Title</h2>
+                        <p class="text-muted mb-0">Create or update your job posting with a modern, responsive design.</p>
+                    </div>
+
+                    <form method="post" enctype="multipart/form-data" class="row g-4">
+                        @if (!string.IsNullOrEmpty(Model.Id))
+                        {
+                            <input type="hidden" name="Id" value="@Model.Id" />
+                        }
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Title</label>
+                            <input asp-for="Title" class="form-control" />
+                            <span asp-validation-for="Title" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Type</label>
+                            <input asp-for="Type" class="form-control" placeholder="Full-time, Remote, Contract" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Description</label>
+                            <textarea asp-for="Description" class="form-control" rows="5"></textarea>
+                            <span asp-validation-for="Description" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Salary</label>
+                            <input asp-for="Salary" type="number" step="0.01" class="form-control" />
+                            <span asp-validation-for="Salary" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Skills</label>
+                            <input asp-for="Skills" class="form-control" placeholder="C#, ASP.NET, SQL" />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Location</label>
+                            <div class="input-group">
+                                <input asp-for="Location" class="form-control" placeholder="Enter job location" />
+                                @if (ViewBag.HasCompanyProfile == true && !string.IsNullOrEmpty(ViewBag.CompanyLocation))
+                                {
+                                    <button type="button" id="useCompanyLocation" class="btn btn-outline-secondary">Use company location</button>
+                                }
+                            </div>
+                            <span asp-validation-for="Location" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            @if (ViewBag.HasCompanyProfile == true && !string.IsNullOrEmpty(ViewBag.CompanyLocation))
+                            {
+                                <div class="alert alert-info rounded-4">
+                                    <strong>Company location:</strong> @ViewBag.CompanyLocation
+                                    <a href="/Employer/Company" class="link-secondary">Edit company profile</a>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="alert alert-warning rounded-4">
+                                    <strong>Tip:</strong> Set up your company profile first to reuse the location in future job postings.
+                                    <a href="/Employer/Company" class="link-secondary">Setup company profile</a>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Status</label>
+                            <select asp-for="Status" class="form-select">
+                                <option value="active">active</option>
+                                <option value="expired">expired</option>
+                                <option value="draft">draft</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Photo" class="form-label">Job image</label>
+                            <div id="jobimg-zone" class="rounded-4 border p-3 bg-white" style="cursor:pointer;">
+                                <input asp-for="Photo" id="job-photo" accept="image/jpeg,image/png" hidden>
+                                <div class="row g-3 align-items-center">
+                                    <div class="col-12 col-md-4 text-center">
+                                        <img id="job-photo-preview" src="/jobs/@(Model.ImageURL ?? "photo.jpg")" class="rounded-4 img-fluid border" style="max-height:220px; object-fit:cover;" />
+                                    </div>
+                                    <div class="col-12 col-md-8">
+                                        <p class="text-muted mb-3">Drag & drop an image, click to browse, paste from clipboard, or capture using your webcam.</p>
+                                        <div class="d-flex flex-wrap gap-2 mb-3">
+                                            <button type="button" class="btn btn-outline-secondary" id="job-photo-rotate">Rotate</button>
+                                            <button type="button" class="btn btn-outline-secondary" id="job-photo-webcam">Webcam</button>
+                                            <button type="button" class="btn btn-outline-secondary" id="job-photo-capture" style="display:none">Capture</button>
+                                            <button type="button" class="btn btn-link text-muted px-0" id="job-photo-closecam" style="display:none">Close</button>
+                                        </div>
+                                        <video id="job-photo-video" autoplay playsinline class="rounded-4 border" style="display:none;width:100%;max-width:320px;height:auto;background:#000;"></video>
+                                        <span asp-validation-for="Photo" class="text-danger small d-block mt-2"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12 d-flex gap-3 flex-wrap">
+                            <button type="submit" class="btn btn-primary btn-lg">Save job</button>
+                            <a href="/Employer/Jobs" class="btn btn-outline-secondary btn-lg">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section foot{
+<script>
+(function(){
+    // ===== HELPER FUNCTIONS =====
+    function createFileFromBlob(blob, fileName) {
+        return new File([blob], fileName, { 
+            type: blob.type, 
+            lastModified: Date.now() 
+        });
+    }
+    
+    function setInputFile(inputElement, file) {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(file);
+        inputElement.files = dataTransfer.files;
+    }
+    
+    // ===== LOCATION FUNCTIONALITY =====
+    function initializeLocationFeatures() {
+        const useCompanyLocationBtn = document.getElementById('useCompanyLocation');
+        const locationInput = document.querySelector('input[name="Location"]');
+        
+        if (useCompanyLocationBtn && locationInput) {
+            useCompanyLocationBtn.addEventListener('click', function() {
+                const companyLocation = '@ViewBag.CompanyLocation';
+                if (companyLocation) {
+                    locationInput.value = companyLocation;
+                    locationInput.focus();
+                }
+            });
+        }
+    }
+    
+    // ===== IMAGE UPLOAD FUNCTIONALITY =====
+    function initializeImageUpload() {
+        const uploadZone = document.getElementById('jobimg-zone');
+        const photoInput = document.getElementById('job-photo');
+        const photoPreview = document.getElementById('job-photo-preview');
+        const rotateBtn = document.getElementById('job-photo-rotate');
+        const webcamBtn = document.getElementById('job-photo-webcam');
+        const captureBtn = document.getElementById('job-photo-capture');
+        const closeBtn = document.getElementById('job-photo-closecam');
+        const videoElement = document.getElementById('job-photo-video');
+        let cameraStream = null;
+        
+        // Click to select file
+        uploadZone.addEventListener('click', function(event) {
+            if (event.target === uploadZone || event.target === photoPreview) {
+                photoInput.click();
+            }
+        });
+        
+        // Drag and drop functionality
+        uploadZone.addEventListener('dragover', function(event) {
+            event.preventDefault();
+            uploadZone.style.background = '#f6f8fa';
+        });
+        
+        uploadZone.addEventListener('dragleave', function(event) {
+            uploadZone.style.background = '';
+        });
+        
+        uploadZone.addEventListener('drop', function(event) {
+            event.preventDefault();
+            uploadZone.style.background = '';
+            
+            const droppedFile = event.dataTransfer.files?.[0];
+            if (!droppedFile || !droppedFile.type.startsWith('image/')) {
+                return;
+            }
+            
+            setInputFile(photoInput, droppedFile);
+            photoPreview.src = URL.createObjectURL(droppedFile);
+        });
+        
+        // Paste from clipboard
+        document.addEventListener('paste', function(event) {
+            const imageItem = [...(event.clipboardData?.items || [])]
+                .find(item => item.type.startsWith('image/'));
+            
+            if (!imageItem) return;
+            
+            const pastedFile = imageItem.getAsFile();
+            setInputFile(photoInput, pastedFile);
+            photoPreview.src = URL.createObjectURL(pastedFile);
+        });
+        
+        // File input change
+        photoInput.addEventListener('change', function() {
+            const selectedFile = photoInput.files?.[0];
+            if (selectedFile) {
+                photoPreview.src = URL.createObjectURL(selectedFile);
+            }
+        });
+        
+        // Image rotation
+        rotateBtn.addEventListener('click', async function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            function rotateWithImage(img){
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                const iw = img.naturalWidth || img.videoWidth || img.width;
+                const ih = img.naturalHeight || img.videoHeight || img.height;
+                if(!iw || !ih) return;
+                canvas.width = ih;
+                canvas.height = iw;
+                context.translate(canvas.width / 2, canvas.height / 2);
+                context.rotate(Math.PI / 2);
+                context.drawImage(img, -iw / 2, -ih / 2, iw, ih);
+                canvas.toBlob(function(blob) {
+                    if (!blob) return;
+                    const rotatedFile = createFileFromBlob(blob, 'job-rotated.png');
+                    setInputFile(photoInput, rotatedFile);
+                    photoPreview.src = URL.createObjectURL(rotatedFile);
+                }, 'image/png', 0.95);
+            }
+            
+            const nw = photoPreview.naturalWidth;
+            const nh = photoPreview.naturalHeight;
+            if (nw && nh){
+                rotateWithImage(photoPreview);
+            } else {
+                const tmp = new Image(); tmp.crossOrigin = 'anonymous'; tmp.src = photoPreview.src;
+                await tmp.decode().catch(()=>{});
+                rotateWithImage(tmp);
+            }
+        });
+        
+        // Webcam functionality
+        webcamBtn.addEventListener('click', async function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            try {
+                cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                videoElement.srcObject = cameraStream;
+                videoElement.style.display = 'block';
+                captureBtn.style.display = 'inline-block';
+                closeBtn.style.display = 'inline-block';
+            } catch (error) {
+                console.error('Cannot access webcam:', error);
+            }
+        });
+        
+        captureBtn.addEventListener('click', function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            const canvas = document.createElement('canvas');
+            canvas.width = videoElement.videoWidth;
+            canvas.height = videoElement.videoHeight;
+            const context = canvas.getContext('2d');
+            context.drawImage(videoElement, 0, 0);
+            
+            canvas.toBlob(function(blob) {
+                if (!blob) return;
+                
+                const capturedFile = createFileFromBlob(blob, 'job-webcam.png');
+                setInputFile(photoInput, capturedFile);
+                photoPreview.src = URL.createObjectURL(capturedFile);
+            }, 'image/png');
+        });
+        
+        closeBtn.addEventListener('click', function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+            }
+            
+            videoElement.style.display = 'none';
+            captureBtn.style.display = 'none';
+            closeBtn.style.display = 'none';
+        });
+        
+        // Disable right-click context menu on upload zone
+        uploadZone.addEventListener('contextmenu', function(event) {
+            event.preventDefault();
+        });
+    }
+    
+    // ===== INITIALIZE ALL FUNCTIONALITY =====
+    initializeLocationFeatures();
+    initializeImageUpload();
+})();
+</script>
+}

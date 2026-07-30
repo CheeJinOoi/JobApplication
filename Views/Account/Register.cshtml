@@ -1,0 +1,147 @@
+﻿@model RegisterVM
+
+@{
+    ViewBag.Title = "Account | Register";
+}
+
+<section class="container-xl py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-8">
+            <div class="card shadow-sm rounded-4">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <h2 class="h4 fw-bold">Create your account</h2>
+                        <p class="text-muted mb-0">Sign up and start exploring job opportunities today.</p>
+                    </div>
+
+                    <form class="row gx-4 gy-4" method="post" enctype="multipart/form-data" autocomplete="on">
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger rounded-4"></div>
+
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Email" class="form-label"></label>
+                            <input asp-for="Email" class="form-control" autocomplete="email" autofocus />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label asp-for="PhoneNumber" class="form-label"></label>
+                            <input asp-for="PhoneNumber" class="form-control" autocomplete="tel" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Password" class="form-label"></label>
+                            <input asp-for="Password" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Confirm" class="form-label"></label>
+                            <input asp-for="Confirm" class="form-control" autocomplete="new-password" />
+                            <span asp-validation-for="Confirm" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" autocomplete="name" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Profile photo</label>
+                            <div class="d-flex flex-column flex-md-row align-items-start gap-4">
+                                <label class="upload p-3 rounded-4 border bg-white text-center" style="cursor:pointer;min-width:220px;">
+                                    <small class="d-block mb-3 text-muted">Select or capture a photo</small>
+                                    <input asp-for="Photo" accept="image/jpeg,image/png" hidden id="fileInput" />
+                                    <img id="preview" src="/images/photo.jpg" class="rounded-4 img-fluid" style="max-height:180px;" />
+                                </label>
+                                <div class="photo-tools d-flex flex-column gap-2">
+                                    <button type="button" class="btn btn-outline-secondary" id="btn-webcam">Webcam</button>
+                                    <button type="button" class="btn btn-outline-secondary" id="btn-capture" disabled>Capture</button>
+                                    <button type="button" class="btn btn-outline-secondary" id="btn-rotate">Rotate</button>
+                                    <button type="button" class="btn btn-link text-muted px-0" id="btn-close" style="display:none">Close camera</button>
+                                    <small class="text-muted">You can also drag & drop an image onto the preview.</small>
+                                    <video id="cam" autoplay playsinline class="rounded-4 border" style="display:none;width:100%;max-width:300px;height:auto;"></video>
+                                    <canvas id="canvas" style="display:none"></canvas>
+                                </div>
+                            </div>
+                            <span asp-validation-for="Photo" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12 d-flex gap-3 flex-wrap">
+                            <button class="btn btn-primary btn-lg">Register</button>
+                            <button type="reset" class="btn btn-outline-secondary btn-lg">Reset</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section foot {
+    <script>
+        $.validator.setDefaults({ ignore: '' });
+        (function(){
+            const fileInput = document.getElementById('fileInput');
+            const preview = document.getElementById('preview');
+            const cam = document.getElementById('cam');
+            const canvas = document.getElementById('canvas');
+            const btnWebcam = document.getElementById('btn-webcam');
+            const btnCapture = document.getElementById('btn-capture');
+            const btnRotate = document.getElementById('btn-rotate');
+            const btnClose = document.getElementById('btn-close');
+            let stream = null, rotation = 0;
+
+            function setFileFromBlob(blob, name='capture.png'){
+                const dt = new DataTransfer();
+                dt.items.add(new File([blob], name, { type: blob.type || 'image/png' }));
+                fileInput.files = dt.files;
+                fileInput.dispatchEvent(new Event('change'));
+            }
+
+            function drawRotated(img){
+                const w = img.naturalWidth || img.videoWidth;
+                const h = img.naturalHeight || img.videoHeight;
+                const r = (rotation % 360 + 360) % 360;
+                if (r === 90 || r === 270){ canvas.width = h; canvas.height = w; }
+                else { canvas.width = w; canvas.height = h; }
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0,0,canvas.width,canvas.height);
+                ctx.save();
+                ctx.translate(canvas.width/2, canvas.height/2);
+                ctx.rotate(r * Math.PI/180);
+                ctx.drawImage(img, -w/2, -h/2, w, h);
+                ctx.restore();
+                canvas.toBlob(b=>{ if(!b) return; preview.src = URL.createObjectURL(b); setFileFromBlob(b, 'rotated.png'); }, 'image/png', 0.92);
+            }
+
+            preview.addEventListener('dragover', e=>{ e.preventDefault(); preview.style.opacity=.8; });
+            preview.addEventListener('dragleave', ()=>{ preview.style.opacity=1; });
+            preview.addEventListener('drop', e=>{
+                e.preventDefault(); preview.style.opacity=1; const f = e.dataTransfer.files?.[0]; if(!f) return;
+                const url = URL.createObjectURL(f); preview.onload=()=>URL.revokeObjectURL(url); preview.src=url; rotation=0; setTimeout(()=>drawRotated(preview), 50);
+            });
+
+            fileInput.addEventListener('change', ()=>{
+                if(!fileInput.files || fileInput.files.length===0) return;
+                const f = fileInput.files[0]; const url = URL.createObjectURL(f);
+                preview.onload=()=>URL.revokeObjectURL(url); preview.src=url; rotation=0; setTimeout(()=>drawRotated(preview), 50);
+            });
+
+            btnWebcam.addEventListener('click', async ()=>{
+                try{
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio:false });
+                    cam.srcObject = stream; cam.style.display='block'; btnCapture.disabled=false; btnClose.style.display='inline-block';
+                }catch(e){ alert('Cannot access camera: ' + e); }
+            });
+            btnCapture.addEventListener('click', ()=>{
+                if(!stream) return;
+                const track = stream.getVideoTracks()[0];
+                const settings = track.getSettings();
+                cam.width = settings.width || 640; cam.height = settings.height || 480;
+                rotation=0; drawRotated(cam);
+            });
+            btnClose.addEventListener('click', (e)=>{ e.preventDefault(); e.stopPropagation(); if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } cam.style.display='none'; btnCapture.disabled=true; btnClose.style.display='none'; });
+            btnRotate.addEventListener('click', (e)=>{ e.preventDefault(); e.stopPropagation(); rotation = (rotation + 90) % 360; drawRotated(preview); });
+
+            window.addEventListener('beforeunload', ()=>{ if(stream) stream.getTracks().forEach(t=>t.stop()); });
+        })();
+    </script>
+}

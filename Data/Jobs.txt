@@ -1,0 +1,2 @@
+J001	Software Developer	Develop and maintain software applications using C# and .NET technologies.	85000.00	manager.jpg
+J002	Administrative Assistant	Provide administrative support to the office including scheduling, document management, and client communication.	45000.00	secretary.jpg

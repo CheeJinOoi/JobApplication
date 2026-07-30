@@ -1,0 +1,931 @@
+@{
+    ViewBag.Title = "Chat";
+}
+
+@section head {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/6.0.16/signalr.min.js" crossorigin="anonymous"></script>
+    <style>
+        /* Ensure chat input bar is always visible */
+        .chat-input-bar {
+            display: grid !important;
+            grid-template-columns: auto 1fr auto !important;
+            gap: 10px !important;
+            align-items: center !important;
+            padding: 10px 12px !important;
+            border-top: 1px solid #e9ecef !important;
+            background: #fff !important;
+            min-height: 60px !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        
+        .chat-textbox {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        
+        .chat-btn {
+            display: inline-block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+        
+        /* Ensure chat thread has proper layout */
+        .chat-thread {
+            display: grid !important;
+            grid-template-rows: auto 1fr auto !important;
+            height: 100% !important;
+        }
+        
+        /* Ensure chat panel has proper height */
+        .chat-panel {
+            height: 78vh !important;
+            min-height: 500px !important;
+        }
+    </style>
+}
+
+<div class="chat-panel" style="display: grid; grid-template-columns: 360px 1fr; gap: 0; height: 78vh; min-height: 600px; border: 1px solid #e9ecef; border-radius: 16px; background: #ffffff; box-shadow: 0 6px 18px rgba(0,0,0,0.06); overflow: hidden;">
+    <aside class="chat-sidebar" style="display: flex; flex-direction: column; border-right: 1px solid #e9ecef; background: #fafbfc;">
+        <div class="chat-sidebar-header">
+            <input class="chat-search" id="search" placeholder="Search user email..." />
+        </div>
+        <div class="chat-conversations" id="contacts" style="flex: 1; overflow-y: auto; max-height: calc(78vh - 60px);">
+            @foreach (var c in (IEnumerable<string>)ViewBag.Contacts)
+            {
+                <div class="chat-convo-item @(c == (string)ViewBag.With ? "active" : "")" data-email="@c">
+                    <img class="chat-avatar" src="/images/photo.jpg" alt="" />
+                    <div>
+                        <div class="chat-convo-title">@c</div>
+                        <div class="chat-convo-last">Tap to open</div>
+                    </div>
+                </div>
+            }
+        </div>
+    </aside>
+    <section class="chat-thread" style="display: grid; grid-template-rows: auto 1fr auto; height: 100%;">
+        <div class="chat-thread-header" style="padding: 14px 18px; border-bottom: 1px solid #e9ecef; display: flex; align-items: center; gap: 10px;">
+            <span class="chat-status-dot" style="width: 10px; height: 10px; border-radius: 50%; background: #2ecc71; display: inline-block;"></span>
+            <div class="name" style="font-weight: 600;">@ViewBag.With</div>
+        </div>
+        <div class="chat-messages" id="messages" style="padding: 18px 22px 12px; overflow-y: auto; background: #fcfdff; flex: 1; height: calc(78vh - 120px); display: flex; flex-direction: column;"></div>
+        <div class="chat-input-bar" style="display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid #e9ecef; background: #fff; min-height: 60px;">
+            <button class="chat-btn" id="btn-attach" title="Attach File" style="border: 1px solid #e9ecef; background: #fff; border-radius: 10px; padding: 8px 10px; cursor: pointer; font-size: 16px;">📎</button>
+            <textarea class="chat-textbox" id="message" rows="1" placeholder="Type a message..." style="resize: vertical; width: 100%; border: 1px solid #e9ecef; border-radius: 12px; padding: 10px 12px; outline: none; font-size: 14px; min-height: 20px; max-height: 120px;"></textarea>
+            <button class="chat-btn chat-send" id="send" style="background: #0d6efd; color: #fff; border: none; border-radius: 12px; padding: 10px 14px; cursor: pointer; font-weight: 500;">Send</button>
+        </div>
+        <input id="toUser" type="hidden" value="@ViewBag.With" />
+    </section>
+</div>
+
+@section foot {
+<script>
+    // ===== CHAT APPLICATION STATE =====
+    const currentUser = '@User.Identity!.Name';
+    let currentRecipient = document.getElementById('toUser').value.trim();
+    let isConnected = false;
+    let typingTimeout = null;
+
+    // ===== SIGNALR CONNECTION SETUP =====
+    const signalRConnection = new signalR.HubConnectionBuilder()
+        .withUrl('/hubs/chat', {
+            skipNegotiation: false,
+            transport: signalR.HttpTransportType.WebSockets
+        })
+        .withAutomaticReconnect([0, 2000, 5000, 10000, 20000])
+        .configureLogging(signalR.LogLevel.Information)
+        .build();
+
+    // ===== MESSAGE HISTORY MANAGEMENT =====
+    async function loadChatHistory() {
+        if (!currentRecipient) {
+            console.log('No recipient selected for chat history');
+            return;
+        }
+        
+        try {
+            console.log(`Loading chat history with ${currentRecipient}`);
+            const response = await fetch(`/Chat/History?with=${encodeURIComponent(currentRecipient)}`);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+            
+            const chatHistory = await response.json();
+            const messagesContainer = document.getElementById('messages');
+            
+            // Clear existing messages
+            messagesContainer.innerHTML = '';
+            
+            // Add each message to the chat
+            chatHistory.forEach(message => {
+                addMessageToChat(message.from, message.text, message.at, message.id);
+            });
+            
+            // Scroll to bottom to show latest messages
+            scrollToBottom();
+            
+            console.log(`Loaded ${chatHistory.length} messages from chat history`);
+        } catch (error) {
+            console.error('Error loading chat history:', error);
+            showErrorMessage('Failed to load chat history. Please refresh the page.');
+        }
+    }
+
+    // ===== SIGNALR EVENT HANDLERS =====
+    signalRConnection.on('ReceiveMessage', (senderEmail, messageText, timestamp, messageId) => {
+        console.log(`📨 Received message from ${senderEmail}: ${messageText}`);
+        
+        // If message is from current conversation or from current user, add it directly
+        if (senderEmail === currentRecipient || senderEmail === currentUser) {
+            addMessageToChat(senderEmail, messageText, timestamp, messageId);
+            return;
+        }
+        
+        // If message is from a different user, switch to their conversation
+        switchToConversation(senderEmail);
+    });
+
+    signalRConnection.on('MessageDeleted', (messageId) => {
+        console.log(`🗑️ Message ${messageId} was deleted`);
+        const messageElement = document.querySelector(`.chat-message[data-id="${messageId}"]`);
+        if (messageElement) {
+            messageElement.remove();
+        }
+    });
+
+    signalRConnection.on('UserTyping', (senderEmail) => {
+        console.log(`⌨️ ${senderEmail} is typing`);
+        showTypingIndicator(senderEmail);
+    });
+
+    signalRConnection.on('UserStatusChanged', (userEmail, isOnline) => {
+        console.log(`👤 ${userEmail} is now ${isOnline ? 'online' : 'offline'}`);
+        updateUserStatus(userEmail, isOnline);
+    });
+
+    signalRConnection.on('MessageNotification', (senderEmail, messageText) => {
+        console.log(`🔔 New message notification from ${senderEmail}`);
+        showMessageNotification(senderEmail, messageText);
+    });
+
+    signalRConnection.on('ErrorMessage', (errorMessage) => {
+        console.error('❌ Chat error:', errorMessage);
+        showErrorMessage(errorMessage);
+    });
+
+    // ===== MESSAGE DISPLAY FUNCTIONS =====
+    function addMessageToChat(senderEmail, messageText, timestamp, messageId) {
+        const messagesContainer = document.getElementById('messages');
+        const messageElement = document.createElement('div');
+        
+        // Determine message direction (sent vs received)
+        const isOwnMessage = senderEmail === currentUser;
+        messageElement.className = `chat-message ${isOwnMessage ? 'out' : 'in'}`;
+        
+        if (messageId) {
+            messageElement.dataset.id = messageId;
+        }
+        
+        // Handle different message types (text, images, files)
+        const messageContent = formatMessageContent(messageText);
+        
+        // Create message HTML
+        messageElement.innerHTML = `
+            <img class="avatar" src="/images/photo.jpg" alt="${senderEmail}">
+            <div class="chat-bubble">
+                ${messageContent}
+                <div class="meta">
+                    <span class="timestamp">${timestamp || new Date().toLocaleString()}</span>
+                </div>
+            </div>
+        `;
+        
+        // Remove any existing typing indicator
+        removeTypingIndicator();
+        
+        // Add message to chat
+        messagesContainer.appendChild(messageElement);
+        
+        // Ensure the chat container maintains its layout
+        document.querySelector('.chat-panel').style.height = '78vh';
+        document.querySelector('.chat-panel').style.minHeight = '600px';
+        
+        // Scroll to bottom to show new message
+        scrollToBottom();
+    }
+
+    function formatMessageContent(messageText) {
+        if (!messageText) return '';
+        
+        // Check if it's a URL (for file attachments)
+        const isUrl = /^https?:\/\//i.test(messageText);
+        
+        if (isUrl) {
+            return renderAttachment(messageText);
+        }
+        
+        // Regular text message - escape HTML for security
+        return escapeHtml(messageText);
+    }
+
+    function renderAttachment(url) {
+        const lowerUrl = url.toLowerCase();
+        const isImage = /(\.png|\.jpg|\.jpeg|\.gif|\.webp)$/.test(lowerUrl);
+        
+        if (isImage) {
+            return `<a href="${url}" target="_blank" rel="noopener">
+                        <img src="${url}" alt="Shared image" 
+                             style="max-width: 240px; max-height: 160px; border-radius: 8px; cursor: pointer;">
+                    </a>`;
+        }
+        
+        return `<a href="${url}" target="_blank" rel="noopener" class="chat-attachment">
+                    📎 Attachment
+                </a>`;
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // ===== UI HELPER FUNCTIONS =====
+    function scrollToBottom() {
+        const messagesContainer = document.getElementById('messages');
+        setTimeout(() => {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }, 100);
+    }
+
+    function showTypingIndicator(senderEmail) {
+        if (senderEmail !== currentRecipient) return; // Only show for current conversation
+        
+        let typingElement = document.querySelector('.chat-typing');
+        if (!typingElement) {
+            typingElement = document.createElement('div');
+            typingElement.className = 'chat-typing';
+            typingElement.innerHTML = `
+                <span>${senderEmail} is typing</span>
+                <div class="typing-dots">
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                </div>
+            `;
+            document.getElementById('messages').appendChild(typingElement);
+            scrollToBottom();
+        }
+        
+        // Auto-remove after 3 seconds
+        clearTimeout(typingElement.dataset.timer);
+        typingElement.dataset.timer = setTimeout(() => {
+            removeTypingIndicator();
+            }, 3000);
+    }
+
+    function removeTypingIndicator() {
+        const typingElement = document.querySelector('.chat-typing');
+        if (typingElement) {
+            typingElement.remove();
+        }
+    }
+
+    function showErrorMessage(message) {
+        const messagesContainer = document.getElementById('messages');
+        const errorElement = document.createElement('div');
+        errorElement.className = 'chat-system-message error';
+        errorElement.textContent = `❌ ${message}`;
+        messagesContainer.appendChild(errorElement);
+        scrollToBottom();
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            if (errorElement.parentNode) {
+                errorElement.remove();
+            }
+        }, 5000);
+    }
+
+    function showMessageNotification(senderEmail, messageText) {
+        // Show browser notification if permission granted
+        if (Notification.permission === 'granted') {
+            new Notification(`New message from ${senderEmail}`, {
+                body: messageText,
+                icon: '/images/photo.jpg'
+            });
+        }
+        
+        // Update page title to show unread count
+        updatePageTitle();
+    }
+
+    function updatePageTitle() {
+        const originalTitle = 'Chat';
+        document.title = `(1) ${originalTitle}`;
+    }
+
+    function updateUserStatus(userEmail, isOnline) {
+        const contactElement = document.querySelector(`.chat-convo-item[data-email="${CSS.escape(userEmail)}"]`);
+        if (contactElement) {
+            const statusDot = contactElement.querySelector('.status-dot');
+            if (statusDot) {
+                statusDot.className = `status-dot ${isOnline ? 'online' : 'offline'}`;
+            }
+        }
+    }
+
+    function switchToConversation(userEmail) {
+        console.log(`Switching to conversation with ${userEmail}`);
+        
+        // Update current recipient
+        currentRecipient = userEmail;
+        document.getElementById('toUser').value = userEmail;
+        
+        // Update URL
+        history.replaceState(null, '', `/Chat?with=${encodeURIComponent(userEmail)}`);
+        
+        // Update active contact in sidebar
+        document.querySelectorAll('.chat-convo-item').forEach(el => el.classList.remove('active'));
+        let contactElement = document.querySelector(`.chat-convo-item[data-email="${CSS.escape(userEmail)}"]`);
+        
+        if (!contactElement) {
+            // Create new contact element if it doesn't exist
+            contactElement = createContactElement(userEmail);
+            document.getElementById('contacts').prepend(contactElement);
+        }
+        
+        contactElement.classList.add('active');
+        
+        // Update chat header
+        document.querySelector('.chat-thread-header .name').textContent = userEmail;
+        
+        // Enable composer and load history
+        setComposerEnabled(true);
+        loadChatHistory();
+    }
+
+    function createContactElement(userEmail) {
+        const div = document.createElement('div');
+        div.className = 'chat-convo-item';
+        div.dataset.email = userEmail;
+        div.innerHTML = `
+            <img class="chat-avatar" src="/images/photo.jpg" alt="${userEmail}">
+            <div>
+                <div class="chat-convo-title">${userEmail}</div>
+                <div class="chat-convo-last">New message</div>
+            </div>
+            <div class="status-dot offline"></div>
+        `;
+        return div;
+    }
+
+    // ===== MESSAGE SENDING FUNCTIONS =====
+    async function sendMessage() {
+        const messageInput = document.getElementById('message');
+        const messageText = messageInput.value.trim();
+        
+        if (!currentRecipient || !messageText) {
+            console.log('Cannot send message: no recipient or empty message');
+            return;
+        }
+        
+        if (!isConnected) {
+            showErrorMessage('Not connected to chat server. Please wait...');
+            return;
+        }
+        
+        try {
+            console.log(`Sending message to ${currentRecipient}: ${messageText}`);
+            
+            // Send message via SignalR
+            await signalRConnection.invoke('SendMessage', currentRecipient, messageText);
+            
+            // Clear input and reset height
+            messageInput.value = '';
+            messageInput.style.height = 'auto';
+            
+            // Remove typing indicator
+            removeTypingIndicator();
+            
+        } catch (error) {
+            console.error('Error sending message:', error);
+            showErrorMessage('Failed to send message. Please try again.');
+        }
+    }
+
+    function setComposerEnabled(enabled) {
+        const messageInput = document.getElementById('message');
+        const sendButton = document.getElementById('send');
+        const attachButton = document.getElementById('btn-attach');
+        const inputBar = document.querySelector('.chat-input-bar');
+        
+        // Always ensure input bar is visible
+        if (inputBar) {
+            inputBar.style.display = 'grid';
+            inputBar.style.visibility = 'visible';
+            inputBar.style.opacity = '1';
+        }
+        
+        if (messageInput) {
+            messageInput.disabled = !enabled;
+            messageInput.style.display = 'block';
+            messageInput.style.visibility = 'visible';
+            messageInput.placeholder = enabled ? 'Type a message...' : 'Select a contact to start chatting';
+        }
+        
+        if (sendButton) {
+            sendButton.disabled = !enabled;
+            sendButton.style.display = 'inline-block';
+            sendButton.style.visibility = 'visible';
+        }
+        
+        if (attachButton) {
+            attachButton.disabled = !enabled;
+            attachButton.style.display = 'inline-block';
+            attachButton.style.visibility = 'visible';
+        }
+        
+        console.log(`Composer ${enabled ? 'enabled' : 'disabled'}`);
+    }
+
+    // ===== FILE UPLOAD FUNCTIONS =====
+    async function uploadFile(file) {
+        if (!currentRecipient) {
+            alert('Please select a contact first.');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        try {
+            console.log(`Uploading file: ${file.name}`);
+            
+            const response = await fetch('/Chat/Upload', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Upload failed: ${response.status} ${errorText}`);
+            }
+            
+            const result = await response.json();
+            if (!result || !result.url) {
+                throw new Error('Invalid response from server');
+            }
+            
+            console.log('File uploaded successfully:', result.url);
+            
+            // Send the file URL as a message
+            await signalRConnection.invoke('SendMessage', currentRecipient, result.url);
+            
+        } catch (error) {
+            console.error('Upload error:', error);
+            showErrorMessage(`Upload failed: ${error.message}`);
+        }
+    }
+
+    // ===== CONNECTION MANAGEMENT =====
+    async function initializeChatConnection() {
+        try {
+            console.log('🔄 Starting SignalR connection...');
+            await signalRConnection.start();
+            
+            isConnected = true;
+            console.log('✅ SignalR Connected successfully');
+            
+            // Initialize chat interface
+            if (!currentRecipient) {
+                const firstContact = document.querySelector('#contacts .chat-convo-item');
+                if (firstContact) {
+                    switchToConversation(firstContact.dataset.email);
+                } else {
+                    setComposerEnabled(false);
+                }
+            } else {
+                setComposerEnabled(true);
+                await loadChatHistory();
+            }
+            
+        } catch (error) {
+            console.error('❌ SignalR Connection Error:', error);
+            isConnected = false;
+            showErrorMessage('Connection error. Reconnecting...');
+            
+            // Retry connection after 2 seconds
+            setTimeout(initializeChatConnection, 2000);
+        }
+    }
+
+    // Handle connection closed
+    signalRConnection.onclose(error => {
+        console.log('🔌 SignalR Connection closed');
+        isConnected = false;
+        
+        if (error) {
+            console.error('❌ SignalR Connection closed with error:', error);
+            showErrorMessage('Connection lost. Attempting to reconnect...');
+        }
+        
+        // Retry connection after 2 seconds
+        setTimeout(initializeChatConnection, 2000);
+    });
+
+    // ===== EVENT LISTENERS =====
+    function setupEventListeners() {
+        // Send button click
+        document.getElementById('send').addEventListener('click', sendMessage);
+        
+        // Enter key to send message, Shift+Enter for new line
+        document.getElementById('message').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+        
+        // Auto-resize textarea and send typing indicator
+        document.getElementById('message').addEventListener('input', (e) => {
+            // Auto-resize textarea
+            e.target.style.height = 'auto';
+            e.target.style.height = Math.min(200, e.target.scrollHeight) + 'px';
+            
+            // Send typing indicator (throttled to once every 2 seconds)
+            if (currentRecipient && isConnected) {
+                if (!e.target.dataset.lastTyping || Date.now() - e.target.dataset.lastTyping > 2000) {
+                    signalRConnection.invoke('BroadcastTyping', currentRecipient)
+                        .catch(err => console.error('Error sending typing indicator:', err));
+                    e.target.dataset.lastTyping = Date.now();
+                }
+            }
+        });
+        
+        // Contact selection
+        document.getElementById('contacts').addEventListener('click', (e) => {
+            const contactElement = e.target.closest('.chat-convo-item');
+            if (contactElement) {
+                switchToConversation(contactElement.dataset.email);
+            }
+        });
+        
+        // File upload button
+        setupFileUpload();
+        
+        // Search functionality
+        setupSearchFunctionality();
+        
+        // Context menu for messages
+        setupMessageContextMenu();
+        
+        // Drag and drop for file uploads
+        setupDragAndDrop();
+        
+        // Paste image handling
+        setupPasteHandling();
+    }
+
+    function setupFileUpload() {
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = '.png,.jpg,.jpeg,.gif,.webp,.pdf,.doc,.docx,.txt,.rtf,.mp4,.webm,.mov,.avi,.mp3,.wav,.ogg';
+        fileInput.style.display = 'none';
+        document.body.appendChild(fileInput);
+        
+        document.getElementById('btn-attach').addEventListener('click', () => fileInput.click());
+        
+        fileInput.addEventListener('change', async () => {
+            if (fileInput.files && fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                await uploadFile(file);
+                fileInput.value = ''; // Reset input
+            }
+        });
+    }
+
+    function setupSearchFunctionality() {
+        const searchInput = document.getElementById('search');
+        let searchTimeout;
+        
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.trim();
+            
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(async () => {
+                if (query.length >= 2) {
+                    await searchUsers(query);
+                } else if (query.length === 0) {
+                    await searchUsers(''); // Reload all contacts
+                }
+            }, 300);
+        });
+    }
+
+    async function searchUsers(query) {
+        try {
+            const response = await fetch(`/Chat/SearchUsers?query=${encodeURIComponent(query)}`);
+            if (!response.ok) throw new Error('Search failed');
+            
+            const users = await response.json();
+            const contactsContainer = document.getElementById('contacts');
+            const currentActive = currentRecipient;
+            
+            // Clear existing contacts
+            contactsContainer.innerHTML = '';
+            
+            // Add each user to the contacts list
+            users.forEach(email => {
+                const div = document.createElement('div');
+                div.className = 'chat-convo-item' + (email === currentActive ? ' active' : '');
+                div.dataset.email = email;
+                div.innerHTML = `
+                    <img class="chat-avatar" src="/images/photo.jpg" alt="${email}">
+                    <div>
+                        <div class="chat-convo-title">${email}</div>
+                        <div class="chat-convo-last">Tap to open</div>
+                    </div>
+                    <div class="status-dot offline"></div>
+                `;
+                contactsContainer.appendChild(div);
+            });
+            
+            // Show message if no results
+            if (users.length === 0) {
+                const div = document.createElement('div');
+                div.className = 'chat-system-message';
+                div.style.margin = '10px';
+                div.textContent = 'No matching users found';
+                contactsContainer.appendChild(div);
+            }
+            
+        } catch (error) {
+            console.error('Error searching users:', error);
+            showErrorMessage('Error searching users. Please try again.');
+        }
+    }
+
+    function setupMessageContextMenu() {
+        const contextMenu = createContextMenu();
+        let contextTargetId = null;
+
+        document.getElementById('messages').addEventListener('contextmenu', (e) => {
+            const messageElement = e.target.closest('.chat-message');
+            if (!messageElement) return;
+            
+            e.preventDefault();
+            contextTargetId = messageElement.dataset.id || null;
+            
+            if (!contextTargetId) return; // Only messages with ID can be acted upon
+            
+            contextMenu.style.display = 'block';
+            contextMenu.style.left = e.clientX + 'px';
+            contextMenu.style.top = e.clientY + 'px';
+        });
+
+        document.addEventListener('click', () => {
+            contextMenu.style.display = 'none';
+        });
+
+        contextMenu.addEventListener('click', async (e) => {
+            const action = e.target.getAttribute('data-action');
+            if (!action || !contextTargetId) return;
+            
+            try {
+                if (action === 'delete') {
+                    await signalRConnection.invoke('DeleteMessage', parseInt(contextTargetId));
+                } else if (action === 'hide') {
+                    await signalRConnection.invoke('HideMessage', parseInt(contextTargetId));
+                }
+            } catch (error) {
+                console.error('Context menu action failed:', error);
+                showErrorMessage('Action failed: ' + error.message);
+            } finally {
+                contextMenu.style.display = 'none';
+            }
+        });
+    }
+
+    function createContextMenu() {
+        const menu = document.createElement('div');
+        menu.id = 'chat-context-menu';
+        menu.style.cssText = `
+            position: fixed;
+            display: none;
+            background: #fff;
+            border: 1px solid #ddd;
+            box-shadow: 0 2px 12px rgba(0,0,0,.12);
+            border-radius: 6px;
+            z-index: 9999;
+            min-width: 160px;
+            overflow: hidden;
+            font-size: 14px;
+        `;
+        
+        menu.innerHTML = `
+            <button data-action="delete" style="display: block; width: 100%; text-align: left; padding: 8px 12px; border: 0; background: #fff; cursor: pointer;">
+                🗑️ Delete for everyone
+            </button>
+            <button data-action="hide" style="display: block; width: 100%; text-align: left; padding: 8px 12px; border: 0; background: #fff; cursor: pointer;">
+                👁️ Hide for me
+            </button>
+        `;
+        
+        document.body.appendChild(menu);
+        return menu;
+    }
+
+    function setupDragAndDrop() {
+        const chatThread = document.querySelector('.chat-thread');
+        
+        chatThread.addEventListener('dragover', e => {
+            e.preventDefault();
+            chatThread.classList.add('drag-over');
+        });
+        
+        chatThread.addEventListener('dragleave', e => {
+            e.preventDefault();
+            chatThread.classList.remove('drag-over');
+        });
+        
+        chatThread.addEventListener('drop', async e => {
+            e.preventDefault();
+            chatThread.classList.remove('drag-over');
+            
+            if (!currentRecipient) {
+                showErrorMessage('Please select a contact first');
+                return;
+            }
+            
+            const file = e.dataTransfer.files?.[0];
+            if (!file) return;
+            
+            await uploadFile(file);
+        });
+    }
+
+    function setupPasteHandling() {
+        document.getElementById('message').addEventListener('paste', async (e) => {
+            const clipboardItems = e.clipboardData?.items;
+            if (!clipboardItems) return;
+            
+            const imageItem = Array.from(clipboardItems).find(item => item.type.startsWith('image/'));
+            if (!imageItem || !currentRecipient) return;
+            
+            const file = imageItem.getAsFile();
+            if (!file) {
+                console.error('Failed to get file from clipboard');
+                return;
+            }
+            
+            await uploadFile(file);
+        });
+    }
+
+    // ===== INITIALIZATION =====
+    function initializeChatApplication() {
+        console.log('🚀 Initializing chat application...');
+        
+        // Ensure input bar is visible
+        const inputBar = document.querySelector('.chat-input-bar');
+        const messageInput = document.getElementById('message');
+        const sendButton = document.getElementById('send');
+        const attachButton = document.getElementById('btn-attach');
+        
+        if (inputBar) {
+            inputBar.style.display = 'grid';
+            inputBar.style.visibility = 'visible';
+            console.log('✅ Chat input bar is visible');
+        } else {
+            console.error('❌ Chat input bar not found!');
+        }
+        
+        if (messageInput) {
+            messageInput.style.display = 'block';
+            messageInput.style.visibility = 'visible';
+            console.log('✅ Message input is visible');
+        } else {
+            console.error('❌ Message input not found!');
+        }
+        
+        if (sendButton) {
+            sendButton.style.display = 'inline-block';
+            sendButton.style.visibility = 'visible';
+            console.log('✅ Send button is visible');
+        } else {
+            console.error('❌ Send button not found!');
+        }
+        
+        if (attachButton) {
+            attachButton.style.display = 'inline-block';
+            attachButton.style.visibility = 'visible';
+            console.log('✅ Attach button is visible');
+        } else {
+            console.error('❌ Attach button not found!');
+        }
+        
+        // Request notification permission
+        if (Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+        
+        // Setup all event listeners
+        setupEventListeners();
+        
+        // Start SignalR connection
+        initializeChatConnection();
+        
+        console.log('✅ Chat application initialized');
+    }
+
+    // Force show input bar function
+    function forceShowInputBar() {
+        const inputBar = document.querySelector('.chat-input-bar');
+        const messageInput = document.getElementById('message');
+        const sendButton = document.getElementById('send');
+        const attachButton = document.getElementById('btn-attach');
+        
+        if (inputBar) {
+            inputBar.style.cssText = `
+                display: grid !important;
+                grid-template-columns: auto 1fr auto !important;
+                gap: 10px !important;
+                align-items: center !important;
+                padding: 10px 12px !important;
+                border-top: 1px solid #e9ecef !important;
+                background: #fff !important;
+                min-height: 60px !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                position: relative !important;
+                z-index: 1000 !important;
+            `;
+        }
+        
+        if (messageInput) {
+            messageInput.style.cssText = `
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                width: 100% !important;
+                border: 1px solid #e9ecef !important;
+                border-radius: 12px !important;
+                padding: 10px 12px !important;
+                outline: none !important;
+                font-size: 14px !important;
+                min-height: 20px !important;
+                max-height: 120px !important;
+                resize: vertical !important;
+            `;
+        }
+        
+        if (sendButton) {
+            sendButton.style.cssText = `
+                display: inline-block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                background: #0d6efd !important;
+                color: #fff !important;
+                border: none !important;
+                border-radius: 12px !important;
+                padding: 10px 14px !important;
+                cursor: pointer !important;
+                font-weight: 500 !important;
+            `;
+        }
+        
+        if (attachButton) {
+            attachButton.style.cssText = `
+                display: inline-block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                border: 1px solid #e9ecef !important;
+                background: #fff !important;
+                border-radius: 10px !important;
+                padding: 8px 10px !important;
+                cursor: pointer !important;
+                font-size: 16px !important;
+            `;
+        }
+        
+        console.log('🔧 Input bar forced to be visible');
+    }
+
+    // Start the chat application when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        // Force show input bar immediately
+        forceShowInputBar();
+        
+        // Initialize chat application
+        initializeChatApplication();
+        
+        // Force show input bar again after a short delay
+        setTimeout(forceShowInputBar, 100);
+        setTimeout(forceShowInputBar, 500);
+        setTimeout(forceShowInputBar, 1000);
+    });
+</script>
+}

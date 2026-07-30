@@ -1,0 +1,138 @@
+@model Demo.Models.Job
+@{
+    ViewBag.Title = Model.Title;
+}
+
+<section class="container-xl py-5">
+    <div class="row g-4">
+        <div class="col-12 col-xl-8">
+            <div class="card shadow-sm rounded-4 overflow-hidden">
+                <div class="row g-0 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <img src="@(string.IsNullOrWhiteSpace(Model.ImageURL) ? "/images/photo.jpg" : $"/jobs/{Model.ImageURL}")" class="img-fluid h-100 object-cover" alt="@Model.Title" onerror="this.src='/images/photo.jpg'" />
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <div class="card-body p-5">
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                <span class="badge bg-primary-soft text-primary">@Model.Type</span>
+                                <span class="badge bg-secondary-soft text-secondary">@Model.Location</span>
+                                <span class="badge bg-secondary-soft text-secondary">@Model.Salary.ToString("C")</span>
+                            </div>
+                            <h1 class="h3 fw-bold mb-3">@Model.Title</h1>
+                            <p class="text-muted mb-4">@Model.Description</p>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                @foreach (var skill in (Model.Skills ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries).Take(6))
+                                {
+                                    <span class="badge rounded-pill bg-light text-muted">@skill.Trim()</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card rounded-4 shadow-sm overflow-hidden mt-4">
+                <div class="card-body p-5">
+                    <h2 class="h5 mb-3">Job description</h2>
+                    <p class="text-muted">@Model.Description</p>
+
+                    @if (ViewBag.Company != null)
+                    {
+                        <div class="mt-5">
+                            <h2 class="h5 mb-3">Company details</h2>
+                            <div class="mb-3">
+                                <h3 class="h6 mb-1">@ViewBag.Company.CompanyName</h3>
+                                <p class="text-muted mb-2">@ViewBag.Company.Description</p>
+                            </div>
+                            <div class="ratio ratio-16x9 rounded-4 overflow-hidden border">
+                                <iframe loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=@Uri.EscapeDataString((string?)ViewBag.Company.Location ?? "")&output=embed" title="Company map"></iframe>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <div class="card shadow-sm rounded-4 p-4 h-100 d-flex flex-column gap-4">
+                <div>
+                    <h2 class="h5 mb-3">Application</h2>
+                    <p class="text-muted mb-0">Submit your application and connect with the employer directly.</p>
+                </div>
+                <div class="d-flex gap-3 align-items-center">
+                    <div class="flex-grow-1">
+                        @if (User.IsInRole("JobSeeker"))
+                        {
+                            if (ViewBag.HasApplied == true)
+                            {
+                                <button class="btn btn-secondary w-100" disabled>You have already applied</button>
+                            }
+                            else
+                            {
+                                <form method="post" asp-controller="Jobs" asp-action="Apply" asp-route-id="@Model.Id">
+                                    <button class="btn btn-primary w-100">Apply now</button>
+                                </form>
+                            }
+                        }
+                        else
+                        {
+                            <p class="text-muted mb-0">Login as a job seeker to apply.</p>
+                        }
+                    </div>
+                </div>
+                <div class="card rounded-4 border p-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="icon-box bg-primary-soft text-primary rounded-4 d-flex align-items-center justify-content-center" style="width:60px;height:60px;">
+                            <span class="fs-4">🔗</span>
+                        </div>
+                        <div>
+                            <div class="text-muted small mb-1">Job link</div>
+                            <canvas id="qr" width="120" height="120"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@section foot {
+<script>
+(function(){
+    const thumbs = [...document.querySelectorAll('#gstrip .thumb')];
+    const lb = document.getElementById('lightbox');
+    const big = document.getElementById('big');
+    const prev = lb.querySelector('.prev');
+    const next = lb.querySelector('.next');
+    const close = lb.querySelector('.close');
+    let idx = 0;
+    function show(i){ idx = (i+thumbs.length)%thumbs.length; big.src = thumbs[idx].dataset.src; lb.style.display='flex'; }
+    thumbs.forEach((t,i)=>t.addEventListener('click',()=>show(i)));
+    prev.addEventListener('click',(e)=>{ e.stopPropagation(); show(idx-1); });
+    next.addEventListener('click',(e)=>{ e.stopPropagation(); show(idx+1); });
+    close.addEventListener('click',(e)=>{ e.stopPropagation(); lb.style.display='none'; });
+    lb.addEventListener('click',()=>{ lb.style.display='none'; });
+})();
+
+(async function(){
+    if(!window.QRCode){
+        const s=document.createElement('script');
+        s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+        await new Promise(r=>{s.onload=r;document.head.appendChild(s)});
+    }
+    const url = location.origin + '/Jobs/Detail/@Model.Id';
+    const wrap = document.getElementById('qr');
+    const tmp = document.createElement('div');
+    new QRCode(tmp, { text: url, width: 120, height:120 });
+    const img = tmp.querySelector('img') || tmp.querySelector('canvas');
+    const ctx = wrap.getContext('2d');
+    const im = new Image(); im.src = img.src || img.toDataURL(); await im.decode().catch(()=>{});
+    ctx.clearRect(0,0,wrap.width,wrap.height); ctx.drawImage(im,0,0,120,120);
+})();
+</script>
+}
+
+<style>
+.job-card-img { width: 100%; height: 100%; object-fit: cover; }
+.object-cover { object-fit: cover; }
+</style>

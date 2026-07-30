@@ -1,0 +1,47 @@
+@model IEnumerable<Demo.Models.Application>
+@{
+    ViewBag.Title = $"Applicants - @{ViewBag.Job?.Title}";
+}
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Applicant</th>
+            <th>Email</th>
+            <th>Resume</th>
+            <th>Status</th>
+            <th>Applied At</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var a in Model) {
+        var resume = ViewBag.Resumes is Dictionary<string,string> d && d.ContainsKey(a.JobSeekerEmail) ? (string)d[a.JobSeekerEmail] : null;
+        <tr>
+            <td>@a.JobSeeker?.Name</td>
+            <td>@a.JobSeekerEmail</td>
+            <td>
+                @if(!string.IsNullOrEmpty(resume)){
+                    <a href="/Employer/Resume?email=@a.JobSeekerEmail" target="_blank">View</a>
+                } else {
+                    <span class="text-muted">No file</span>
+                }
+            </td>
+            <td>@a.Status</td>
+            <td>@a.CreatedAt.ToLocalTime()</td>
+            <td style="display:flex; gap:8px; align-items:center;">
+                <form method="post" action="/Employer/UpdateApplicant" style="display:inline-flex; gap:6px; align-items:center;">
+                    <input type="hidden" name="ApplicationId" value="@a.Id" />
+                    <select name="Status">
+                        <option value="Shortlisted" selected="@(a.Status=="Shortlisted")">Shortlisted</option>
+                        <option value="Rejected" selected="@(a.Status=="Rejected")">Rejected</option>
+                        <option value="Applied" selected="@(a.Status=="Applied")">Applied</option>
+                    </select>
+                    <button>Update</button>
+                </form>
+                <a class="btn btn-link" href="/Chat?with=@a.JobSeekerEmail">Chat</a>
+            </td>
+        </tr>
+}
+    </tbody>
+</table>

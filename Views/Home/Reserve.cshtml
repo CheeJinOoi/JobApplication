@@ -1,0 +1,54 @@
+@model ApplyVM
+
+@{
+    ViewBag.Title = "Home | Apply for Job";
+    // Interview date within 30 days range
+    string min = DateTime.Today.ToString("yyyy-MM-dd");
+    string max = DateTime.Today.AddDays(30).ToString("yyyy-MM-dd");
+}
+
+<p>
+    - Interview date must be within the next 30 days (@min to @max)<br>
+    - Please provide a cover letter in the notes section
+</p>
+
+<form class="form" method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    
+    <input type="hidden" asp-for="JobImageName" />
+    
+    <label asp-for="JobId"></label>
+    <select asp-for="JobId" asp-items="ViewBag.JobList">
+        <option value="">- Select One -</option>
+    </select>
+    <span asp-validation-for="JobId"></span>
+
+    <label asp-for="InterviewDate"></label>
+    <input asp-for="InterviewDate" min="@min" max="@max">
+    <span asp-validation-for="InterviewDate"></span>
+
+    <label asp-for="Notes"></label>
+    <textarea asp-for="Notes" rows="5" cols="40" placeholder="Please provide your cover letter here..."></textarea>
+    <span asp-validation-for="Notes"></span>
+
+    <section>
+        <button>Apply</button>
+        <button type="reset">Reset</button>
+    </section>
+</form>
+
+@section foot {
+    <script>
+        // No complex date calculations needed for job applications
+        // Just ensure the interview date is within the allowed range
+        
+        // Display selected job information when job is selected
+        $('#JobId').on('change', function() {
+            const selectedJobId = $(this).val();
+            if (selectedJobId) {
+                // You could add AJAX call here to get job details if needed
+                console.log('Selected job ID:', selectedJobId);
+            }
+        });
+    </script>
+}

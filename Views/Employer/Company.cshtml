@@ -1,0 +1,38 @@
+@model CompanyVM
+@using System
+@{
+    ViewBag.Title = "Company Profile";
+}
+
+<form method="post" enctype="multipart/form-data" class="form">
+    <label>Company Name</label>
+    <input asp-for="CompanyName" />
+    <span asp-validation-for="CompanyName" class="text-danger"></span>
+
+    <label>Description</label>
+    <textarea asp-for="Description"></textarea>
+
+    <label>Location</label>
+    <input asp-for="Location" id="loc" />
+    <div id="map-wrap" style="margin:10px 0;">
+        <iframe id="map" width="100%" height="250" style="border:0" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+                src="https://www.google.com/maps?q=@Uri.EscapeDataString(Model.Location ?? "")&output=embed"></iframe>
+    </div>
+
+	
+	
+
+    <button type="submit">Save</button>
+</form>
+
+@section foot{
+<script>
+    // Map preview update on location change
+    const loc = document.getElementById('loc');
+    const map = document.getElementById('map');
+    function setMap(v){ map.src = 'https://www.google.com/maps?q=' + encodeURIComponent(v || '') + '&output=embed'; }
+    loc?.addEventListener('input', e => setMap(e.target.value));
+
+    // Only map code remains; logo/gallery upload removed per request
+</script>
+}

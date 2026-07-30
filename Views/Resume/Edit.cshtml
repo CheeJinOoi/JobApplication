@@ -1,0 +1,26 @@
+@model ResumeVM
+@{
+    ViewBag.Title = "My Resume";
+}
+
+<form method="post" enctype="multipart/form-data" class="form">
+    <label>Full Name</label>
+    <input asp-for="FullName" />
+
+    <label>Education</label>
+    <textarea asp-for="Education"></textarea>
+
+    <label>Experience</label>
+    <textarea asp-for="Experience"></textarea>
+
+    <label>Skills</label>
+    <textarea asp-for="Skills"></textarea>
+
+    <label>Upload Resume (PDF/DOC/DOCX)</label>
+    <input asp-for="File" type="file" />
+    @if (!string.IsNullOrEmpty(Model.FileName)) {
+        <p>Uploaded: @Model.FileName</p>
+    }
+
+    <button type="submit">Save</button>
+</form>

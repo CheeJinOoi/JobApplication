@@ -1,0 +1,97 @@
+@{
+    ViewBag.Title = "Home";
+}
+
+<section class="hero-section py-5">
+    <div class="container-xl">
+        <div class="row align-items-center gy-4">
+            <div class="col-lg-6">
+                <div class="hero-panel p-5 rounded-4 shadow-sm">
+                    <span class="badge bg-primary-soft text-primary mb-3">Career growth made simple</span>
+                    <h1 class="display-5 fw-bold mb-3">Find your next role with confidence.</h1>
+                    <p class="lead text-muted mb-4">Search the latest openings, connect with employers, and manage applications in one modern job portal experience.</p>
+                    <div class="d-flex flex-wrap gap-3 align-items-center">
+                        <a class="btn btn-primary btn-lg" href="/Jobs/Search">Search Jobs</a>
+                        <a class="btn btn-outline-primary btn-lg" href="/Account/Register">Create account</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="hero-visual rounded-4 overflow-hidden shadow-sm">
+                    <div class="hero-slide position-relative overflow-hidden">
+                        <img src="/photos/feature.box.jpg" class="hero-slide-img active" alt="Featured opportunity">
+                        <img src="/photos/Internship.png" class="hero-slide-img" alt="Internship spotlight">
+                        <img src="/photos/download.jpeg" class="hero-slide-img" alt="Career growth">
+                        <div class="hero-overlay p-4">
+                            <div class="d-flex flex-column gap-3">
+                                <div class="small text-white text-uppercase opacity-75">Trending jobs</div>
+                                <div class="h5 text-white mb-0">Digital Marketing • Remote</div>
+                                <div class="text-white-75">Explore roles and apply in minutes.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container-xl mb-5">
+    <div class="d-flex flex-column flex-md-row align-items-center justify-content-between mb-4 gap-3">
+        <div>
+            <h2 class="h4 mb-1">Recently added jobs</h2>
+            <p class="text-muted mb-0">Browse the latest openings and jump into a new opportunity.</p>
+        </div>
+        <a class="btn btn-sm btn-outline-secondary" href="/Jobs/Search">View all jobs</a>
+    </div>
+
+    <div class="row g-4">
+        @foreach (var job in ViewBag.Jobs)
+        {
+            if (!string.IsNullOrEmpty(job.ImageURL))
+            {
+                <div class="col-12 col-md-6 col-xl-4">
+                    <a class="job-card card h-100 text-decoration-none text-reset" href="@Url.Action("Detail", "Jobs", new { id = job.Id })">
+                        <div class="position-relative overflow-hidden rounded-top">
+                            <img src="~/jobs/@job.ImageURL" alt="@job.Title" class="card-img-top">
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <div class="badge bg-primary-soft text-primary">@job.Type</div>
+                                <div class="text-muted small">@job.Location</div>
+                            </div>
+                            <h3 class="h5 mb-2">@job.Title</h3>
+                            <p class="text-muted small mb-3">@job.Salary</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                @{ var skills = ((string)(job.Skills ?? string.Empty)).Split(','); }
+                                @for (int i = 0; i < skills.Length && i < 3; i++)
+                                {
+                                    var skill = skills[i];
+                                    if (!string.IsNullOrWhiteSpace(skill))
+                                    {
+                                        <span class="badge rounded-pill bg-secondary-soft text-secondary">@skill.Trim()</span>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            }
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function(){
+            const slides = document.querySelectorAll('.hero-slide-img');
+            if (!slides.length) return;
+            let index = 0;
+            setInterval(() => {
+                slides[index].classList.remove('active');
+                index = (index + 1) % slides.length;
+                slides[index].classList.add('active');
+            }, 4000);
+        })();
+    </script>
+}

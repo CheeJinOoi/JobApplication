@@ -1,0 +1,32 @@
+@model IEnumerable<Demo.Models.Application>
+@{
+    ViewBag.Title = "My Applications";
+}
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Job</th>
+            <th>Status</th>
+            <th>Applied</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+@foreach (var a in Model) {
+        <tr>
+            <td><a href="/Jobs/Detail/@a.JobId">@a.Job?.Title</a></td>
+            <td>@a.Status</td>
+            <td>@a.CreatedAt.ToLocalTime()</td>
+            <td>
+                @if (a.Status == "Applied")
+                {
+                    <form method="post" action="/Jobs/Withdraw/@a.Id">
+                        <button class="btn btn-link" onclick="return confirm('Withdraw application?')">Withdraw</button>
+                    </form>
+                }
+            </td>
+        </tr>
+}
+    </tbody>
+</table>

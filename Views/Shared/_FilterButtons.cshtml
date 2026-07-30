@@ -1,0 +1,13 @@
+@model (string ActionName, string ControllerName, string CurrentFilter, Dictionary<string, string> FilterOptions)
+
+<div class="filter-buttons mb-4">
+    @foreach (var option in Model.FilterOptions)
+    {
+        var isActive = (Model.CurrentFilter == null && option.Key == "All") || option.Key == Model.CurrentFilter;
+        <a href="@Url.Action(Model.ActionName, Model.ControllerName, 
+                  new { role = option.Key == "All" ? (string)null : option.Key })" 
+           class="filter-btn @(isActive ? "active" : "")">
+            @option.Value
+        </a>
+    }
+</div>
